@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微光里的侧影</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        #game-container {
+            background: #ffffff;
+            width: 100%;
+            max-width: 680px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        header {
+            border-bottom: 2px solid #eaeaea;
+            padding-bottom: 15px;
+        }
+        h1 {
+            font-size: 1.5rem;
+            color: #1a1a1a;
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            font-size: 0.85rem;
+            color: #666;
+        }
+        #status-bar {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #555;
+            display: flex;
+            justify-content: space-between;
+        }
+        #story-text {
+            font-size: 1rem;
+            line-height: 1.7;
+            color: #2c3e50;
+            min-height: 100px;
+            white-space: pre-line;
+        }
+        #choices-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .choice-btn {
+            background-color: #ffffff;
+            border: 1px solid #dcdfe6;
+            padding: 14px 18px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            color: #303133;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .choice-btn:hover:not(:disabled) {
+            background-color: #ecf5ff;
+            border-color: #409eff;
+            color: #409eff;
+        }
+        .choice-btn:disabled {
+            background-color: #f4f4f5;
+            border-color: #e9e9eb;
+            color: #a8abb2;
+            cursor: not-allowed;
+        }
+        .restart-btn {
+            background-color: #fef0f0;
+            border-color: #fde2e2;
+            color: #f56c6c;
+            text-align: center;
+        }
+        .restart-btn:hover {
+            background-color: #f56c6c !important;
+            color: #fff !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <header>
+        <h1>微光里的侧影</h1>
+        <div class="subtitle">主角：张悠然 | 视角：第一人称</div>
+    </header>
+    
+    <div id="status-bar">
+        <span>当前进度：<span id="node-counter">1/23</span></span>
+        <span>状态：进行中</span>
+    </div>
+
+    <div id="story-text">加载中...</div>
+
+    <div id="choices-container"></div>
+</div>
+
+<script>
+// 游戏状态管理
+let state = {
+    currentNode: "scene_1",
+    favor: {
+        A: 0, // 男一（杨挚宇）：大胃王瘦子/痘痘/爱讲黄段子
+        B: 0, // 男二（张灵凯）：不爱学习/爱打扫卫生/叛逆
+        C: 0  // 男三（刘明明）：严厉又幽默的数学老师
+    },
+    step: 1
+};
+
+// 角色最终揭晓名录
+const REVEAL_NAMES = {
+    A: "杨挚宇（那个狂吃不胖、满脸青春痘却用黄段子掩饰自卑的男孩）",
+    B: "张灵凯（那个抗拒课本、却把教室扫得干干净净的叛逆少年）",
+    C: "刘明明（那个讲台严厉、台下护短的搞笑数学老师）"
+};
+
+// 剧本节点数据（23关系统）
+const storyNodes = {
+    scene_1: {
+        text: "高三下学期的开学第一天。桌上堆满了高考倒计时的高维试卷。\n讲台上站着一位身材略微发福、拿着三角板的男教师【代号：讲台守卫者】。他严肃地敲了敲黑板，但嘴角又挂着一丝滑稽的笑意：'同学们，今年数学如果拿不到120，别怪我把你们的公式表当零食吃了！'\n\n你刚坐下，旁边传来一阵咔哧咔哧的撕包装袋声。隔壁桌的瘦弱男生【代号：高瘦少年】正疯狂往嘴里塞方便面，脸上的痘痘随着咀嚼颤动。他凑过来低声对你吐了个黄段子：'悠然，听说数学老师的三角板，其实是他家里的……'\n\n教室后排，另一个头顶反骨的男生【代号：后排清洁工】正百无聊赖地转着扫帚，显然对黑板上的导数毫无兴趣。",
+        choices: [
+            { text: "瞪一眼【高瘦少年】，让他安静点别影响听课。", target: "scene_2", favor: { A: -1, C: 1 } },
+            { text: "对【高瘦少年】的恶趣味段子无语地笑了笑了。", target: "scene_2", favor: { A: 2 } },
+            { text: "看着【后排清洁工】发呆，羡慕他不用听课。", target: "scene_2", favor: { B: 1 } }
+        ]
+    },
+    scene_2: {
+        text: "【讲台守卫者】眼神如鹰，一甩粉笔精准打中了【高瘦少年】的桌角：'某些同学，吃东西就算了，嘴巴还停不下来，要不要上来把这道立体几何讲了？'\n【高瘦少年】顿时脸上一红，低下头摸了摸脸上的痘痘，不敢说话。\n这时，【后排清洁工】突然站起身，拿着拖把把地面弄得哐当响，直接打破了尴尬的沉默：'老师，这块地太脏了，我擦一下。'",
+        choices: [
+            { text: "主动站起来替【高瘦少年】解围，回答数学题。", target: "scene_3", favor: { A: 2, C: 2 } },
+            { text: "帮【后排清洁工】说话：'老师，后面确实该扫扫了。'", target: "scene_3", favor: { B: 2, C: -1 } },
+            { text: "保持沉默，认真看老师怎么处理。", target: "scene_3", favor: { C: 1 } }
+        ]
+    },
+    scene_3: {
+        text: "课间十分钟。\n【高瘦少年】一口气吃掉了三个面包，边吃边抱怨：'为什么我怎么吃都不胖，这痘痘还疯狂长？'说罢又想开个低俗玩笑拉近距离。\n【后排清洁工】默默拿走教室后面的垃圾桶去倒，路过你时低声说了句：'别理他，脑子里没干货。'\n【讲台守卫者】路过走廊，敲了敲窗户：'张悠然，来一趟办公室，帮你分析下上次月考。'",
+        choices: [
+            { text: "安慰【高瘦少年】：'其实瘦挺好的，痘痘过阵子就好了。'", target: "scene_4", favor: { A: 2 } },
+            { text: "起身跟【后排清洁工】一起去倒垃圾。", target: "scene_4", favor: { B: 2 } },
+            { text: "立刻收拾试卷，前往【讲台守卫者】的办公室。", target: "scene_4", favor: { C: 2 } }
+        ]
+    },
+    scene_4: {
+        text: "【办公室环节】\n【讲台守卫者】递给你一杯温水，严厉中带着慈祥：'悠然，你的逻辑思维很好，但最近有些分心。高考是场硬仗，身边的杂音不要太在意。'\n他指了指窗外正在打扫外栏杆的【后排清洁工】，又指了指在走廊上大声说笑引人注意的【高瘦少年】：'他们有各自的迷茫，但你的路在脚下。'",
+        choices: [
+            { text: "郑重承诺：'老师我明白了，我会把心思全放在数学上。'", target: "scene_5", favor: { C: 2 } },
+            { text: "为【后排清洁工】辩解：'他其实人很好，做事很认真。'", target: "scene_5", favor: { B: 2 } },
+            { text: "为【高瘦少年】说话：'他只是想跟大家打成一片。'", target: "scene_5", favor: { A: 2 } }
+        ]
+    },
+    scene_5: {
+        text: "晚自习前，教室里只剩下几个人。\n【高瘦少年】塞给你一盒牛奶，脸泛红，嘴上却不老实：'喝吧，这可是纯牛奶，补钙，别想歪了啊。'\n【后排清洁工】默默把你的课桌擦得干干净净，整齐地排好书本，一句话也没说就要离开。\n【讲台守卫者】抱着一叠新试卷走进来准备发下。",
+        choices: [
+            { text: "接过【高瘦少年】的牛奶并说了声谢谢。", target: "scene_6", favor: { A: 2 } },
+            { text: "叫住【后排清洁工】，递给他一张湿纸巾擦手。", target: "scene_6", favor: { B: 2 } },
+            { text: "主动上前帮【讲台守卫者】分发试卷。", target: "scene_6", favor: { C: 2 } }
+        ]
+    },
+    scene_6: {
+        text: "模拟考成绩公布。你的成绩有了波动。\n【高瘦少年】考砸了，坐在座位上用吃零食来掩饰失落，甚至开起了自嘲的恶俗玩笑。\n【后排清洁工】因为白卷被批，但他只是冷笑了一声，拿着扫帚去走廊扫落叶。\n【讲台守卫者】在讲台上幽默地讲解着错题，眼神却时不时落在你身上。",
+        choices: [
+            { text: "去找【高瘦少年】，劝他少吃垃圾食品，一起改错题。", target: "scene_7", favor: { A: 2 } },
+            { text: "走出教室，陪【后排清洁工】一起扫落叶。", target: "scene_7", favor: { B: 2 } },
+            { text: "下课后拿着试卷去向【讲台守卫者】请教难题。", target: "scene_7", favor: { C: 2 } }
+        ]
+    },
+    scene_7: {
+        text: "【关键考验：分水岭】\n校园里的香樟树开始茂盛。高考倒计时进入50天。\n【高瘦少年】私下找你，支支吾吾想约你周末去图书馆，但他脸上的痘痘让他极度自卑。\n【后排清洁工】问你知不知道附近哪里有需要兼职清扫的，他想靠自己挣钱买离家出走的车票。\n【讲台守卫者】询问你愿不愿意参加每天放学半小时的单独数学辅导。",
+        choices: [
+            { text: "同意和【高瘦少年】去图书馆。（需要【高瘦少年】好感≥5）", target: "scene_8", favor: { A: 3 }, req: { A: 5 } },
+            { text: "劝阻【后排清洁工】离家出走，帮他整理书桌。（需要【后排清洁工】好感≥5）", target: "scene_9", favor: { B: 3 }, req: { B: 5 } },
+            { text: "参加【讲台守卫者】的单独补习班。（需要【讲台守卫者】好感≥5）", target: "scene_10", favor: { C: 3 }, req: { C: 5 } },
+            { text: "拒绝所有人，决定靠自己一个人苦读。", target: "scene_11", favor: {} }
+        ]
+    },
+
+    scene_8: {
+        text: "图书馆里，【高瘦少年】难得没有开黄段子。他买了两大袋零食，却只吃了一点点。\n他看着窗外，低声说：'我用浮夸和黄段子伪装自己，是因为我觉得大家都在看我脸上的痘痘、笑我吃不胖的病态身躯……只有你愿意认真听我说话。'",
+        choices: [
+            { text: "温柔地告诉他：'真实的你，比那些恶俗玩笑可爱得多。'", target: "scene_12", favor: { A: 3 } },
+            { text: "督促他：'那就用高考成绩证明自己，少说话多做题。'", target: "scene_12", favor: { A: 1 } }
+        ]
+    },
+
+    scene_9: {
+        text: "在空荡荡的教室里，【后排清洁工】看着被他擦得焕然一新的窗户。\n'我不喜欢读书，课本上的字让我头晕。但我喜欢把混乱的东西变得井井有条，这让我觉得自己有点用。'他低着头，'所有人都觉得我是个叛逆的坏学生，除了你。'",
+        choices: [
+            { text: "握住他的手：'打扫也是一种能力，你一点也不差。'", target: "scene_13", favor: { B: 3 } },
+            { text: "劝导他：'至少拿到高中毕业证，未来才有更多选择。'", target: "scene_13", favor: { B: 1 } }
+        ]
+    },
+
+    scene_10: {
+        text: "办公室的灯光下，【讲台守卫者】耐心为你剖析每一道难题。\n严厉的背后，是他对师者责任的极致坚守。他笑着说：'悠然，教学是我这辈子最骄傲的事，而你们每个人的未来，都是我的答卷。我不允许你掉队。'",
+        choices: [
+            { text: "感激地说：'谢谢老师，您的幽默和严厉给了我很大力量。'", target: "scene_14", favor: { C: 3 } },
+            { text: "默默点头，将他整理的错题集紧紧抱在怀里。", target: "scene_14", favor: { C: 2 } }
+        ]
+    },
+
+    scene_11: {
+        text: "你选择屏蔽了所有的社交干扰。桌上的书本堆得像一座小山。\n【高瘦少年】不再开恶俗玩笑，只是静静看着你；【后排清洁工】默默帮你倒掉垃圾；【讲台守卫者】在你的作业本上留下鼓励的红字。\n你感到了充实，却也有种说不出的孤独。",
+        choices: [
+            { text: "继续坚持独行，准备迎接高考。", target: "scene_15", favor: {} }
+        ]
+    },
+
+    scene_12: {
+        text: "高考倒计时10天。\n【高瘦少年】送了你一套精心整理的错题本，上面写满了鼓励的话，没有一句不正经的玩笑。他的眼神变得坚定起来。",
+        choices: [
+            { text: "收下错题本，约好考完一起吃大餐。", target: "scene_16", favor: { A: 2 } }
+        ]
+    },
+    scene_13: {
+        text: "高考前夕的最后一次大扫除。\n【后排清洁工】把教室的地面拖得像镜子一样光亮。他在你的桌角贴了一张小纸条：'加油，你一定会考得很好。'",
+        choices: [
+            { text: "在纸条背面回复：'高考后，我们一起寻找属于你的舞台。'", target: "scene_16", favor: { B: 2 } }
+        ]
+    },
+    scene_14: {
+        text: "最后一堂数学课。\n【讲台守卫者】在黑板上写下最后一道题，讲着讲着眼角有些泛红，却依然用幽默的语言逗得全班大笑：'以后上了大学，可别说数学是我教的啊！'",
+        choices: [
+            { text: "带头起立，向老师深深鞠躬。", target: "scene_16", favor: { C: 2 } }
+        ]
+    },
+    scene_15: {
+        text: "高三最后的夜晚，教室里只剩下日光灯的嗡嗡声。你独自整理好书包，看着空无一人的教室，心中万千感慨。",
+        choices: [
+            { text: "走向高考考场。", target: "scene_16", favor: {} }
+        ]
+    },
+
+    scene_16: {
+        text: "【高考结束日】\n最后一门考试结束的钟声响起，全校一片欢呼声。\n夕阳洒在校园的操场上，三个人在不同的地方看着你。\n【高瘦少年】在树下拿着零食等你，脸上带着坦荡的笑容；\n【后排清洁工】拿着扫帚做完最后的收尾，倚在门边看着你；\n【讲台守卫者】站在办公室窗前，微笑着向你挥手致意。",
+        choices: [
+            { text: "走向【高瘦少年】。（需要【高瘦少年】好感≥10）", target: "ending_A", req: { A: 10 } },
+            { text: "走向【后排清洁工】。（需要【后排清洁工】好感≥10）", target: "ending_B", req: { B: 10 } },
+            { text: "走向【讲台守卫者】的办公室。（需要【讲台守卫者】好感≥10）", target: "ending_C", req: { C: 10 } },
+            { text: "将三人召集在一起，举办一场难忘的毕业告别。（需要三人好感均≥6）", target: "ending_ALL", req: { A: 6, B: 6, C: 6 } },
+            { text: "谁也不找，收拾东西独自离开校园。", target: "ending_ALONE", favor: {} }
+        ]
+    },
+
+    ending_A: {
+        isEnding: true,
+        text: function() {
+            return `【个人结局：破茧与偏爱】\n\n你走向了那个曾经满脸青春痘、靠开黄段子掩饰自卑的男孩。\n在未来的日子里，他学会了坦然面对自己的不完美，不再用恶俗的笑话引人注意，而是用真诚与努力为你撑起一片天。\n\n【角色身份正式揭晓】：\n男主【高瘦少年】的真实姓名是：${REVEAL_NAMES.A}。\n张悠然，你成为了他自卑青春里唯一的那束光。`;
+        }
+    },
+    ending_B: {
+        isEnding: true,
+        text: function() {
+            return `【个人结局：秩序与守护】\n\n你走向了那个厌恶课本、却把教室擦得纤尘不染的叛逆少年。\n他没有选择传统的大考之路，而是在职场与创业中找到了属于自己的秩序与天地。他的细心与担当，全部用在了守护你上。\n\n【角色身份正式揭晓】：\n男主【后排清洁工】的真实姓名是：${REVEAL_NAMES.B}。\n张悠然，你读懂了他叛逆外表下最干净的灵魂。`;
+        }
+    },
+    ending_C: {
+        isEnding: true,
+        text: function() {
+            return `【个人结局：良师与灯塔】\n\n你走进了办公室。他不再以老师的严厉期许你，而是以长辈与知己的身份为你指引大学的道路。\n在未来的许多年里，每当你遇到人生抉择，他那严厉又幽默的声音总能在你耳边响起，成为你一生最坚实的后盾。\n\n【角色身份正式揭晓】：\n男主【讲台守卫者】的真实姓名是：${REVEAL_NAMES.C}。\n张悠然，你没有辜负这场深重的师恩与期许。`;
+        }
+    },
+    ending_ALL: {
+        isEnding: true,
+        text: function() {
+            return `【大团圆结局：青春永不散场】\n\n在校园的操场中央，你们四个人围坐在一起。\n【高瘦少年】分享着他的零食并讲着无伤大雅的笑话，【后排清洁工】将周围的场地清理得干干净净，【讲台守卫者】拿出了自制的毕业纪念册，幽默地总结着你们的青春。\n\n【所有角色身份正式揭晓】：\n男主一【高瘦少年】：${REVEAL_NAMES.A}\n男主二【后排清洁工】：${REVEAL_NAMES.B}\n男主三【讲台守卫者】：${REVEAL_NAMES.C}\n\n张悠然，在这个夏天，你们没有人被落下，每个人都找到了属于自己的救赎与方向。`;
+        }
+    },
+    ending_ALONE: {
+        isEnding: true,
+        text: function() {
+            return `【孤独结局：独行的勇士】\n\n你独自一人走出了校门，夕阳拉长了你的影子。\n你没有选择依赖任何人的陪伴，也没有深入任何人的内心。高考只是人生的一个驿站，你带着冷静与独立，踏上了完全属于自己的未知征程。\n\n【所有角色身份正式揭晓】：\n虽然你未曾与他们产生深厚羁绊，但那些交错的时光里，他们的名字是：\n- ${REVEAL_NAMES.A}\n- ${REVEAL_NAMES.B}\n- ${REVEAL_NAMES.C}\n\n张悠然，祝你在孤独的道路上，依然能够熠熠生辉。`;
+        }
+    }
+};
+
+function renderNode(nodeKey) {
+    const node = storyNodes[nodeKey];
+    state.currentNode = nodeKey;
+    
+    document.getElementById("node-counter").innerText = `${state.step}/23`;
+
+    const storyTextElem = document.getElementById("story-text");
+    if (typeof node.text === "function") {
+        storyTextElem.innerText = node.text();
+    } else {
+        storyTextElem.innerText = node.text;
+    }
+
+    const choicesContainer = document.getElementById("choices-container");
+    choicesContainer.innerHTML = "";
+
+    if (node.isEnding) {
+        const restartBtn = document.createElement("button");
+        restartBtn.className = "choice-btn restart-btn";
+        restartBtn.innerText = "重新开始游戏";
+        restartBtn.onclick = resetGame;
+        choicesContainer.appendChild(restartBtn);
+        return;
+    }
+
+    node.choices.forEach(choice => {
+        const button = document.createElement("button");
+        button.className = "choice-btn";
+        
+        let isQualified = true;
+        if (choice.req) {
+            for (let char in choice.req) {
+                if (state.favor[char] < choice.req[char]) {
+                    isQualified = false;
+                    break;
+                }
+            }
+        }
+
+        button.innerText = choice.text;
+
+        if (!isQualified) {
+            button.disabled = true;
+            button.innerText += " (好感度不足)";
+        } else {
+            button.onclick = () => {
+                if (choice.favor) {
+                    for (let char in choice.favor) {
+                        state.favor[char] += choice.favor[char];
+                    }
+                }
+                state.step++;
+                renderNode(choice.target);
+            };
+        }
+
+        choicesContainer.appendChild(button);
+    });
+}
+
+function resetGame() {
+    state = {
+        currentNode: "scene_1",
+        favor: { A: 0, B: 0, C: 0 },
+        step: 1
+    };
+    renderNode("scene_1");
+}
+
+window.onload = function() {
+    renderNode("scene_1");
+};
+</script>
+
+</body>
+</html>
